@@ -1,0 +1,21 @@
+name: Godot check
+# Runs on every push. Catches script errors automatically (the AI cannot run Godot itself).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.3   # change the tag to match your Godot version
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import project and parse all scripts
+        run: |
+          godot --headless --path . --import 2>&1 | tee import.log || true
+          if grep -E "SCRIPT ERROR|Parse Error" import.log; then echo "Script errors found"; exit 1; fi
+      - name: Boot the game for a few frames
+        run: |
+          timeout 60 godot --headless --path . --quit-after 120 2>&1 | tee run.log || true
+          if grep -E "SCRIPT ERROR|Parse Error" run.log; then echo "Runtime errors found"; exit 1; fi
